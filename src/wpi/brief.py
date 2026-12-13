@@ -58,7 +58,7 @@ Items:
 Respond with ONLY a comma-separated list of scores in order, e.g.: 8,3,7,2,9,1,6,4,8,2"""
 
         response = client.chat.completions.create(
-            model="meta-llama/llama-3.1-8b-instruct:free",
+            model="openrouter/free",
             max_tokens=200,
             messages=[{"role": "user", "content": prompt}],
         )
@@ -125,7 +125,7 @@ This week's spotlight: [{spotlight[0]}]({spotlight[2]}) — {spotlight[1]}.
 *Weekly Platform Intelligence is published every Monday. Follow this repo to receive it. All views are Brian Pelow's own.*"""
 
         response = client.chat.completions.create(
-            model="meta-llama/llama-3.1-8b-instruct:free",
+            model="openrouter/free",
             max_tokens=800,
             messages=[{"role": "user", "content": prompt}],
         )
