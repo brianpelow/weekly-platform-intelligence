@@ -1,8 +1,17 @@
 """Tests for Weekly Platform Intelligence."""
 
+from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
+
+from wpi import sources
+from wpi.brief import (
+    PORTFOLIO_SPOTLIGHT,
+    _keyword_score,
+    _template_brief,
+    generate_brief,
+)
+from wpi.publisher import next_issue_number
 from wpi.sources import Item
-from wpi.brief import _keyword_score
-from wpi.brief import _template_brief, PORTFOLIO_SPOTLIGHT
 
 
 def make_item(title: str, source: str = "Test", relevance: float = 0.8) -> Item:
@@ -65,3 +74,38 @@ def test_item_defaults() -> None:
     item = Item(title="Test", url="https://x.com", source="Test")
     assert item.relevance == 0.0
     assert item.summary == ""
+
+
+def test_two_keyword_headline_reaches_the_brief() -> None:
+    item = Item(title="Agentic compliance in banks", url="https://x.com", source="Test")
+    brief = generate_brief(_keyword_score([item]), api_key="", issue_number=3)
+    assert "Agentic compliance in banks" in brief
+
+
+def test_keywords_match_whole_words() -> None:
+    item = Item(title="We maintain a copacetic recontrolling", url="https://x.com", source="Test")
+    assert _keyword_score([item])[0].relevance == 0.0
+
+
+def test_quiet_week_says_so() -> None:
+    assert "No items" in generate_brief([], api_key="", issue_number=1)
+
+
+def test_issue_numbers_follow_the_archive(tmp_path) -> None:
+    assert next_issue_number(tmp_path) == 1
+    (tmp_path / "2026-01-05-issue-001.md").write_text("x")
+    assert next_issue_number(tmp_path) == 2
+
+
+def test_old_and_undated_feed_entries_are_dropped(monkeypatch) -> None:
+    now = datetime.now(UTC)
+    entries = [
+        {"title": "new", "link": "u", "published_parsed": now.timetuple()},
+        {"title": "old", "link": "u", "published_parsed": (now - timedelta(days=30)).timetuple()},
+        {"title": "undated", "link": "u"},
+    ]
+    monkeypatch.setattr(
+        sources.feedparser, "parse", lambda url: SimpleNamespace(entries=entries)
+    )
+    monkeypatch.setattr(sources, "FEEDS", [("Test", "u")])
+    assert [i.title for i in sources.fetch_feeds()] == ["new"]

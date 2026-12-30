@@ -1,5 +1,5 @@
 [build-system]
-requires = ["hatchling"]
+requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
@@ -7,14 +7,14 @@ name = "weekly-platform-intelligence"
 version = "0.1.0"
 description = "Weekly executive brief on platform engineering, agentic AI, and regulated industry technology"
 readme = "README.md"
-license = { text = "Apache-2.0" }
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.12"
-authors = [{ name = "Brian Pelow", email = "brianpelow@github" }]
+authors = [{ name = "Brian Pelow" }]
 dependencies = [
     "httpx>=0.27.0",
     "feedparser>=6.0.11",
     "openai>=1.30.0",
-    "pydantic>=2.7.0",
 ]
 
 [project.optional-dependencies]
@@ -33,3 +33,8 @@ target-version = "py312"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Named rather than inherited, so a ruff upgrade cannot change what fails CI.
+select = ["E4", "E7", "E9", "F", "I", "B"]
+ignore = ["B008"]  # Typer declares options in argument defaults
