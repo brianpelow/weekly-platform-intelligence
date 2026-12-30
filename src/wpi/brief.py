@@ -10,7 +10,7 @@ from wpi.sources import Item
 MIN_RELEVANCE = 0.25
 
 PORTFOLIO_SPOTLIGHT = [
-    ("orbit-platform", "Policy-gated image build and deployment pipeline", "https://github.com/brianpelow/orbit-platform"),
+    ("image-governance-pipeline", "Policy-gated image build and deployment pipeline", "https://github.com/brianpelow/image-governance-pipeline"),
     ("cab-automation", "Change Advisory Board automation for regulated financial services", "https://github.com/brianpelow/cab-automation"),
     ("mcp-compliance-grc", "SOC2/ISO27001/PCI-DSS control mapping via MCP", "https://github.com/brianpelow/mcp-compliance-grc"),
     ("IncidentPilot", "Rule-based incident triage, routing and post-mortem drafting", "https://github.com/brianpelow/IncidentPilot"),
