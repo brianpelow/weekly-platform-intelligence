@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-import httpx
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+
 import feedparser
-from dataclasses import dataclass, field
-from datetime import datetime, timezone, timedelta
+import httpx
 
 
 @dataclass
@@ -44,12 +45,15 @@ GITHUB_TOPICS = [
 def fetch_feeds(max_age_days: int = 7) -> list[Item]:
     """Fetch items from RSS/Atom feeds published in the last N days."""
     items = []
-    cutoff = datetime.now(timezone.utc) - timedelta(days=max_age_days)
+    cutoff = datetime.now(UTC) - timedelta(days=max_age_days)
 
     for source_name, url in FEEDS:
         try:
             feed = feedparser.parse(url)
             for entry in feed.entries[:10]:
+                stamp = entry.get("published_parsed") or entry.get("updated_parsed")
+                if not stamp or datetime(*stamp[:6], tzinfo=UTC) < cutoff:
+                    continue
                 title = entry.get("title", "")
                 link = entry.get("link", "")
                 summary = entry.get("summary", "")[:500]
@@ -79,7 +83,7 @@ def fetch_hackernews(max_items: int = 30) -> list[Item]:
                     params={
                         "query": keyword,
                         "tags": "story",
-                        "numericFilters": f"created_at_i>{int((datetime.now(timezone.utc) - timedelta(days=7)).timestamp())}",
+                        "numericFilters": f"created_at_i>{int((datetime.now(UTC) - timedelta(days=7)).timestamp())}",
                         "hitsPerPage": 5,
                     }
                 )
@@ -108,7 +112,7 @@ def fetch_github_trending(max_items: int = 10) -> list[Item]:
                 r = client.get(
                     "https://api.github.com/search/repositories",
                     params={
-                        "q": f"topic:{topic} pushed:>2024-01-01",
+                        "q": f"topic:{topic} pushed:>{(datetime.now(UTC) - timedelta(days=7)).date()}",
                         "sort": "stars",
                         "order": "desc",
                         "per_page": 3,
@@ -120,8 +124,8 @@ def fetch_github_trending(max_items: int = 10) -> list[Item]:
                         items.append(Item(
                             title=repo.get("full_name", ""),
                             url=repo.get("html_url", ""),
-                            source="GitHub Trending",
-                            summary=repo.get("description", "")[:300],
+                            source="GitHub, most starred",
+                            summary=(repo.get("description") or "")[:300],
                         ))
     except Exception:
         pass

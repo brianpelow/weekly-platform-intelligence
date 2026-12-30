@@ -8,9 +8,9 @@
 
 Every Monday at 09:00 UTC, an autonomous agent:
 
-1. Gathers signals from RSS feeds, HackerNews, GitHub trending, and regulatory agency sites
+1. Gathers the last seven days of items from RSS feeds, Hacker News and GitHub
 2. Scores items for relevance to platform engineering and regulated industries
-3. Synthesizes a 400-word executive brief using an LLM
+3. Writes a short brief with a language model, or lists the matching items when no model is available
 4. Publishes it as a GitHub Discussion
 5. Archives it to this repo
 
@@ -25,6 +25,10 @@ Engineering leaders in regulated financial services and manufacturing who care a
 - Compliance automation and AI governance
 - DORA metrics, SRE, and operational excellence
 - Regulatory developments: OCC, FCA, ECB, FFIEC, EU AI Act
+
+## Correction, December 2026
+
+Every brief published before this date is numbered "Issue #1", and most have no items. The relevance threshold needed about seven keyword matches in one headline, so almost nothing passed. The seven-day window was computed and never applied. The issue number came from an API query that GitHub rejected, and the code fell back to 1. All three are fixed and tested. The old briefs stay in the archive as they were published.
 
 ## Browse past issues
 

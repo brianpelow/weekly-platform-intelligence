@@ -2,16 +2,18 @@
 
 from __future__ import annotations
 
-import os
+import re
 from datetime import date
+
 from wpi.sources import Item
 
+MIN_RELEVANCE = 0.25
 
 PORTFOLIO_SPOTLIGHT = [
-    ("orbit-platform", "Production Services Control Plane with OPA policy engine", "https://github.com/brianpelow/orbit-platform"),
+    ("orbit-platform", "Policy-gated image build and deployment pipeline", "https://github.com/brianpelow/orbit-platform"),
     ("cab-automation", "Change Advisory Board automation for regulated financial services", "https://github.com/brianpelow/cab-automation"),
     ("mcp-compliance-grc", "SOC2/ISO27001/PCI-DSS control mapping via MCP", "https://github.com/brianpelow/mcp-compliance-grc"),
-    ("IncidentPilot", "LangGraph multi-agent incident response", "https://github.com/brianpelow/IncidentPilot"),
+    ("IncidentPilot", "Rule-based incident triage, routing and post-mortem drafting", "https://github.com/brianpelow/IncidentPilot"),
     ("platform-maturity-model", "5-level platform maturity framework with automated evidence", "https://github.com/brianpelow/platform-maturity-model"),
     ("ai-governance-framework", "The replay imperative: AI governance for regulated industries", "https://github.com/brianpelow/ai-governance-framework"),
     ("engineering-operating-model", "Engineering org design for the agentic era", "https://github.com/brianpelow/engineering-operating-model"),
@@ -26,18 +28,43 @@ def score_items(items: list[Item], api_key: str) -> list[Item]:
     return _keyword_score(items)
 
 
+KEYWORDS = [
+    "platform engineering",
+    "agentic",
+    "compliance",
+    "governance",
+    "regulated",
+    "fintech",
+    "SOX",
+    "PCI",
+    "OPA",
+    "policy",
+    "DORA",
+    "AI",
+    "LLM",
+    "model risk",
+    "audit",
+    "control",
+    "backstage",
+    "developer experience",
+    "SRE",
+    "observability",
+    "deployment",
+]
+FULL_SCORE = 4  # distinct keywords that count as fully relevant
+
+
+def _has(keyword: str, text: str) -> bool:
+    """Whole-word match. Acronyms are case-sensitive, so "AI" is not in "maintain"."""
+    flags = 0 if keyword.isupper() else re.IGNORECASE
+    return re.search(rf"(?<![A-Za-z0-9]){re.escape(keyword)}(?![A-Za-z0-9])", text, flags) is not None
+
+
 def _keyword_score(items: list[Item]) -> list[Item]:
-    """Simple keyword-based relevance scoring."""
-    keywords = [
-        "platform engineering", "agentic", "compliance", "governance",
-        "regulated", "fintech", "SOX", "PCI", "OPA", "policy", "DORA",
-        "AI", "LLM", "model risk", "audit", "control", "backstage",
-        "developer experience", "SRE", "observability", "deployment",
-    ]
+    """Score items by distinct keywords found; four or more is 1.0."""
     for item in items:
-        text = (item.title + " " + item.summary).lower()
-        score = sum(1 for kw in keywords if kw.lower() in text)
-        item.relevance = score / len(keywords)
+        hits = sum(_has(kw, f"{item.title} {item.summary}") for kw in KEYWORDS)
+        item.relevance = min(1.0, hits / FULL_SCORE)
     return sorted(items, key=lambda x: x.relevance, reverse=True)
 
 
@@ -64,8 +91,10 @@ Respond with ONLY a comma-separated list of scores in order, e.g.: 8,3,7,2,9,1,6
         )
         scores_text = response.choices[0].message.content.strip()
         scores = [float(s.strip()) / 10 for s in scores_text.split(",")]
-        for i, item in enumerate(items[:len(scores)]):
-            item.relevance = scores[i]
+        if len(scores) != len(items[:40]):
+            return _keyword_score(items)
+        for item, score in zip(items, scores, strict=False):
+            item.relevance = max(0.0, min(1.0, score))
         return sorted(items, key=lambda x: x.relevance, reverse=True)
     except Exception:
         return _keyword_score(items)
@@ -73,7 +102,7 @@ Respond with ONLY a comma-separated list of scores in order, e.g.: 8,3,7,2,9,1,6
 
 def generate_brief(items: list[Item], api_key: str, issue_number: int) -> str:
     """Generate the weekly brief markdown."""
-    top_items = [i for i in items if i.relevance > 0.3][:10]
+    top_items = [i for i in items if i.relevance >= MIN_RELEVANCE][:10]
     today = date.today()
     week_num = today.isocalendar()[1]
     spotlight = PORTFOLIO_SPOTLIGHT[(issue_number - 1) % len(PORTFOLIO_SPOTLIGHT)]
@@ -129,40 +158,36 @@ This week's spotlight: [{spotlight[0]}]({spotlight[2]}) — {spotlight[1]}.
             max_tokens=800,
             messages=[{"role": "user", "content": prompt}],
         )
-        return response.choices[0].message.content
+        return response.choices[0].message.content or _template_brief(
+            items, issue_num, week_num, today, spotlight
+        )
     except Exception:
         return _template_brief(items, issue_num, week_num, today, spotlight)
 
 
-def _template_brief(items: list[Item], issue_num: int, week_num: int, today, spotlight: tuple) -> str:
-    top = items[:6]
-    themes = [
-        ("Platform Engineering in Motion", top[:2]),
-        ("AI Governance and Compliance", top[2:4]),
-        ("Agentic Systems and Developer Productivity", top[4:6]),
-    ]
-
+def _template_brief(
+    items: list[Item], issue_num: int, week_num: int, today: date, spotlight: tuple[str, str, str]
+) -> str:
+    """List the week's items by source. It adds no commentary of its own."""
     lines = [
-        f"## This Week in Platform Engineering",
-        f"",
+        "## This Week in Platform Engineering",
+        "",
         f"**Week {week_num} · {today.strftime('%B %d, %Y')} · Issue #{issue_num}**",
-        f"",
-        f"The intersection of platform engineering, agentic AI, and regulated industry compliance continued to generate signal this week. Here is what engineering leaders need to know.",
-        f"",
+        "",
     ]
-
-    for theme_title, theme_items in themes:
-        lines.append(f"### {theme_title}")
-        for item in theme_items:
-            lines.append(f"- [{item.title}]({item.url}) ({item.source})")
-        lines.append("")
-
-    lines.extend([
-        f"### From the portfolio",
-        f"This week's spotlight: [{spotlight[0]}]({spotlight[2]}) -- {spotlight[1]}.",
-        f"",
-        f"---",
-        f"*Weekly Platform Intelligence is published every Monday. Follow this repo to receive it. All views are Brian Pelow's own.*",
-    ])
-
-    return "\n".join(lines)
+    if items:
+        lines += ["Items that matched this brief's topics in the last seven days:", ""]
+        lines += [f"- [{i.title}]({i.url}) ({i.source})" for i in items]
+    else:
+        lines += ["No items from the monitored sources matched this brief's topics this week."]
+    lines += [
+        "",
+        "### From the portfolio",
+        "",
+        f"This week's spotlight: [{spotlight[0]}]({spotlight[2]}): {spotlight[1]}.",
+        "",
+        "---",
+        "*Weekly Platform Intelligence is published every Monday. Follow this repo to receive it. "
+        "All views are Brian Pelow's own.*",
+    ]
+    return "\n".join(lines) + "\n"
