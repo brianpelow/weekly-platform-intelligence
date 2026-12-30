@@ -54,7 +54,7 @@ def test_template_brief_contains_issue_number() -> None:
 def test_template_brief_contains_spotlight() -> None:
     items = [make_item("Test item")]
     brief = _template_brief(items, issue_num=1, week_num=1, today=__import__("datetime").date(2026, 1, 6), spotlight=PORTFOLIO_SPOTLIGHT[0])
-    assert "orbit-platform" in brief
+    assert "image-governance-pipeline" in brief
 
 
 def test_template_brief_contains_footer() -> None:
@@ -66,7 +66,7 @@ def test_template_brief_contains_footer() -> None:
 def test_portfolio_spotlight_rotates() -> None:
     assert len(PORTFOLIO_SPOTLIGHT) >= 6
     names = [s[0] for s in PORTFOLIO_SPOTLIGHT]
-    assert "orbit-platform" in names
+    assert "image-governance-pipeline" in names
     assert "ai-governance-framework" in names
 
 
